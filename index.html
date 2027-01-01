@@ -138,7 +138,7 @@ footer{border-top:1px solid #292929;text-align:center;padding:28px 20px;color:#8
  }
  button.addEventListener('click',()=>{if(playing){pause()}else{if(master&&ctx)master.gain.setTargetAtTime(0.55,ctx.currentTime,0.2);start()}});
  // Browsers may block sound until the visitor interacts; retry on the first gesture.
- window.addEventListener('pointerdown',()=>{if(!started&&!playing)start()},{once:true,passive:true});
+ window.addEventListener('pointerdown',(e)=>{if(!button.contains(e.target)&&!started&&!playing)start()},{passive:true});
  window.addEventListener('keydown',()=>{if(!started&&!playing)start()},{once:true});
  window.addEventListener('pagehide',()=>{if(ctx)ctx.close()});
  start();
