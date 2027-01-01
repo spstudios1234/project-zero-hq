@@ -29,9 +29,7 @@ footer{border-top:1px solid #292929;text-align:center;padding:28px 20px;color:#8
 .review-submit:disabled{opacity:.55;cursor:wait}.review-status{min-height:22px;color:#f0c879;font-size:13px}
 .review-list{display:grid;gap:12px;margin-top:25px}.review-card{padding:17px;border:1px solid #303030;background:#0b0b0b}.review-card-head{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}.review-name{font-weight:900}.review-stars{color:#f0c879;letter-spacing:2px}.review-date{color:#888;font-size:11px}.review-text{color:#ccc;margin:10px 0 0;overflow-wrap:anywhere}.review-empty{color:#999;font-size:14px}
 
-.music-control{position:fixed;right:16px;bottom:18px;z-index:20;display:flex;align-items:center;gap:9px;padding:11px 15px;background:#141414ee;color:#fff;border:1px solid #b88b42;border-radius:30px;font:800 11px Arial,sans-serif;letter-spacing:1px;box-shadow:0 5px 24px #0008;cursor:pointer;backdrop-filter:blur(8px)}
-.music-control .music-dot{width:8px;height:8px;border-radius:50%;background:#888}
-.music-control.playing .music-dot{background:#e50922;box-shadow:0 0 10px #e50922}
+
 </style>
 </head>
 <body>
@@ -103,15 +101,12 @@ footer{border-top:1px solid #292929;text-align:center;padding:28px 20px;color:#8
 })();
 </script>
 
-<button class="music-control" id="musicControl" type="button" aria-label="Play background music"><span class="music-dot"></span><span id="musicLabel">TAP TO PLAY MUSIC</span> ♫</button>
+
 
 <script>
 (()=>{
- const button=document.getElementById('musicControl');
- const label=document.getElementById('musicLabel');
  let ctx=null,master=null,playing=false,timer=null,nextBeat=0,beatIndex=0;
  const bpm=86, beat=60/bpm, bars=8;
- // Original winter-cinematic motif; composed for this site, not copied from an existing carol.
  const melody=[
   [74,77,81,79],[72,76,79,76],[70,74,77,74],[69,72,76,74],
   [67,71,74,72],[69,72,76,74],[70,74,77,79],[74,77,81,79]
@@ -122,79 +117,55 @@ footer{border-top:1px solid #292929;text-align:center;padding:28px 20px;color:#8
  ];
  function pianoNote(midi,when,velocity=0.7){
   const fundamental=440*Math.pow(2,(midi-69)/12);
-  const voice=ctx.createGain();
-  const filter=ctx.createBiquadFilter();
+  const voice=ctx.createGain(),filter=ctx.createBiquadFilter();
   filter.type='lowpass';filter.frequency.setValueAtTime(8200,when);filter.Q.value=.45;
   voice.gain.setValueAtTime(.0001,when);
   voice.gain.linearRampToValueAtTime(Math.max(.0001,velocity*.20),when+.012);
   voice.gain.exponentialRampToValueAtTime(.0001,when+2.25);
   filter.connect(voice);voice.connect(master);
-  // Harmonic partials share one short, natural piano-like decay envelope.
   [1,.48,.22,.105,.052,.024].forEach((level,index)=>{
    const n=index+1,osc=ctx.createOscillator(),gain=ctx.createGain();
-   osc.type='sine';
-   osc.frequency.setValueAtTime(fundamental*n*(1+(n*n*.00012)),when);
-   gain.gain.value=level;
-   osc.connect(gain);gain.connect(filter);
+   osc.type='sine';osc.frequency.setValueAtTime(fundamental*n*(1+(n*n*.00012)),when);
+   gain.gain.value=level;osc.connect(gain);gain.connect(filter);
    osc.start(when);osc.stop(when+2.3);
   });
  }
  function scheduleBeat(index,when){
-  const bar=Math.floor(index/4)%bars,within=index%4;
-  // Soft broken-chord notes remain in the piano's middle register.
-  const chord=harmony[bar];
+  const bar=Math.floor(index/4)%bars,within=index%4,chord=harmony[bar];
   const accompaniment=[chord[0],chord[1],chord[2],chord[1]];
   pianoNote(accompaniment[within],when,.31);
-  // A clear, repeating upper-register motif carries the Christmas theme.
   pianoNote(melody[bar][within],when,.68);
-  // A quiet fifth note gives the phrase a gentle cinematic lift.
   if(within===0)pianoNote(melody[bar][2]+12,when+.025,.18);
  }
  function scheduler(){
   if(!playing||!ctx||ctx.state!=='running')return;
   while(nextBeat<ctx.currentTime+0.22){
    scheduleBeat(beatIndex,nextBeat);
-   beatIndex=(beatIndex+1)%(bars*4);
-   nextBeat+=beat;
+   beatIndex=(beatIndex+1)%(bars*4);nextBeat+=beat;
   }
  }
  async function start(){
   try{
    if(!ctx){
     const AudioEngine=window.AudioContext||window.webkitAudioContext;
-    if(!AudioEngine)throw new Error('Audio is not supported');
-    ctx=new AudioEngine();
-    master=ctx.createGain();master.gain.value=.78;master.connect(ctx.destination);
+    if(!AudioEngine)return;
+    ctx=new AudioEngine();master=ctx.createGain();master.gain.value=.78;master.connect(ctx.destination);
    }
    if(ctx.state!=='running')await ctx.resume();
-   if(ctx.state!=='running')throw new Error('Audio is not enabled');
-   if(!playing){
-    playing=true;nextBeat=ctx.currentTime+.08;beatIndex=0;
-    timer=setInterval(scheduler,80);
-   }
-   label.textContent='PIANO MUSIC ON';
-   button.classList.add('playing');
-   button.setAttribute('aria-label','Pause piano background music');
-  }catch(error){
-   label.textContent='TAP AGAIN TO PLAY';
-   console.warn('SP STUDIOS piano music:',error);
-  }
+   if(ctx.state!=='running')return;
+   if(!playing){playing=true;nextBeat=ctx.currentTime+.08;beatIndex=0;timer=setInterval(scheduler,80)}
+  }catch(error){console.warn('SP STUDIOS piano music:',error)}
  }
- function pause(){
-  playing=false;
-  if(timer){clearInterval(timer);timer=null}
-  if(master&&ctx){master.gain.cancelScheduledValues(ctx.currentTime);master.gain.setTargetAtTime(0,ctx.currentTime,.04)}
-  button.classList.remove('playing');label.textContent='PIANO MUSIC OFF';
-  button.setAttribute('aria-label','Play piano background music');
- }
- button.addEventListener('click',()=>{if(playing)pause();else{
-  if(master&&ctx){master.gain.cancelScheduledValues(ctx.currentTime);master.gain.setTargetAtTime(.78,ctx.currentTime,.05)}
-  start();
- }});
- document.addEventListener('visibilitychange',()=>{
-  if(!ctx||!playing)return;
-  if(document.visibilityState==='visible'&&ctx.state!=='running')start();
- });
+ // Try autoplay immediately. If the browser blocks it, the first normal page
+ // interaction unlocks playback. There is deliberately no pause or OFF control.
+ start();
+ const unlock=()=>{if(!playing)start();if(playing){
+  document.removeEventListener('pointerdown',unlock);
+  document.removeEventListener('keydown',unlock);
+ }};
+ document.addEventListener('pointerdown',unlock);
+ document.addEventListener('keydown',unlock);
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&ctx&&ctx.state!=='running')start()});
 })();
 </script>
 </body></html>
