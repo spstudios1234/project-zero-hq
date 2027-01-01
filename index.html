@@ -29,12 +29,6 @@ footer{border-top:1px solid #292929;text-align:center;padding:28px 20px;color:#8
 .review-submit:disabled{opacity:.55;cursor:wait}.review-status{min-height:22px;color:#f0c879;font-size:13px}
 .review-list{display:grid;gap:12px;margin-top:25px}.review-card{padding:17px;border:1px solid #303030;background:#0b0b0b}.review-card-head{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}.review-name{font-weight:900}.review-stars{color:#f0c879;letter-spacing:2px}.review-date{color:#888;font-size:11px}.review-text{color:#ccc;margin:10px 0 0;overflow-wrap:anywhere}.review-empty{color:#999;font-size:14px}
 
-
-
-.music-volume{position:fixed;right:16px;bottom:18px;z-index:20;display:flex;align-items:center;gap:10px;max-width:calc(100vw - 32px);padding:12px 15px;background:#141414ee;color:#fff;border:1px solid #b88b42;border-radius:24px;font:800 11px Arial,sans-serif;letter-spacing:1px;box-shadow:0 5px 24px #0008;backdrop-filter:blur(8px)}
-.music-volume input{width:118px;accent-color:#e50922;cursor:pointer}
-.music-volume output{min-width:35px;text-align:right;color:#f0c879}
-@media(max-width:380px){.music-volume{right:8px;bottom:10px;gap:7px;padding:10px}.music-volume input{width:88px}}
 </style>
 </head>
 <body>
@@ -108,24 +102,10 @@ footer{border-top:1px solid #292929;text-align:center;padding:28px 20px;color:#8
 
 
 
-<div class="music-volume" aria-label="Background music volume control">
- <label for="musicVolume">MUSIC VOLUME</label>
- <input id="musicVolume" type="range" min="25" max="100" step="5" value="50" aria-label="Music volume, minimum 25 percent">
- <output id="musicVolumeValue" for="musicVolume">50%</output>
-</div>
 <script>
 (()=>{
  let ctx=null,master=null,playing=false,timer=null,nextBeat=0,beatIndex=0;
- const volumeSlider=document.getElementById('musicVolume');
- const volumeValue=document.getElementById('musicVolumeValue');
- const volumeGain=()=>Number(volumeSlider.value)/100;
- function applyVolume(){
-  const percent=Number(volumeSlider.value);
-  volumeValue.textContent=percent+'%';
-  if(master&&ctx)master.gain.setTargetAtTime(.78*volumeGain(),ctx.currentTime,.04);
- }
- volumeSlider.addEventListener('input',applyVolume);
- applyVolume();
+ const volumeGain=()=>0.25;
  const bpm=86, beat=60/bpm, bars=8;
  const melody=[
   [74,77,81,79],[72,76,79,76],[70,74,77,74],[69,72,76,74],
