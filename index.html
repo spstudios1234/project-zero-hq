@@ -28,6 +28,10 @@ footer{border-top:1px solid #292929;text-align:center;padding:28px 20px;color:#8
 .review-form textarea{min-height:115px;resize:vertical}.review-submit{padding:14px 20px;background:var(--red);color:white;border:0;font-weight:900;letter-spacing:1.5px;cursor:pointer}
 .review-submit:disabled{opacity:.55;cursor:wait}.review-status{min-height:22px;color:#f0c879;font-size:13px}
 .review-list{display:grid;gap:12px;margin-top:25px}.review-card{padding:17px;border:1px solid #303030;background:#0b0b0b}.review-card-head{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}.review-name{font-weight:900}.review-stars{color:#f0c879;letter-spacing:2px}.review-date{color:#888;font-size:11px}.review-text{color:#ccc;margin:10px 0 0;overflow-wrap:anywhere}.review-empty{color:#999;font-size:14px}
+
+.music-control{position:fixed;right:16px;bottom:18px;z-index:20;display:flex;align-items:center;gap:9px;padding:11px 15px;background:#141414ee;color:#fff;border:1px solid #b88b42;border-radius:30px;font:800 11px Arial,sans-serif;letter-spacing:1px;box-shadow:0 5px 24px #0008;cursor:pointer;backdrop-filter:blur(8px)}
+.music-control .music-dot{width:8px;height:8px;border-radius:50%;background:#888}
+.music-control.playing .music-dot{background:#e50922;box-shadow:0 0 10px #e50922}
 </style>
 </head>
 <body>
@@ -95,6 +99,49 @@ footer{border-top:1px solid #292929;text-align:center;padding:28px 20px;color:#8
   finally{submit.disabled=false;submit.textContent='SUBMIT REVIEW ↗'}
  });
  loadReviews();
+})();
+</script>
+
+<button class="music-control" id="musicControl" type="button" aria-label="Enable background music"><span class="music-dot"></span><span id="musicLabel">ENABLE MUSIC</span> ♫</button>
+<script>
+(()=>{
+ const button=document.getElementById('musicControl'),label=document.getElementById('musicLabel');
+ let ctx=null,master=null,playing=false,started=false,step=0,timer=null;
+ const chords=[[130.81,164.81,196,261.63],[110,146.83,174.61,220],[98,130.81,164.81,196],[116.54,146.83,174.61,233.08]];
+ function tone(freq,when,duration,volume,type='sine'){
+  const osc=ctx.createOscillator(),gain=ctx.createGain();
+  osc.type=type;osc.frequency.setValueAtTime(freq,when);
+  gain.gain.setValueAtTime(0.0001,when);
+  gain.gain.exponentialRampToValueAtTime(volume,when+1.2);
+  gain.gain.exponentialRampToValueAtTime(0.0001,when+duration);
+  osc.connect(gain);gain.connect(master);osc.start(when);osc.stop(when+duration+0.1);
+ }
+ function phrase(){
+  if(!playing||!ctx)return;
+  const now=ctx.currentTime,chord=chords[step%chords.length];
+  chord.slice(0,3).forEach((f,i)=>tone(f,now,7,0.018,'sine'));
+  const melody=[chord[3]*2,chord[2]*2,chord[1]*2,chord[3]*1.5][step%4];
+  tone(melody,now+0.5,4,0.012,'triangle');
+  step++;timer=setTimeout(phrase,6000);
+ }
+ async function start(){
+  try{
+   if(!ctx){ctx=new (window.AudioContext||window.webkitAudioContext)();master=ctx.createGain();master.gain.value=0.55;master.connect(ctx.destination)}
+   await ctx.resume();if(ctx.state!=='running')throw new Error('Audio is not active');
+   if(!playing){playing=true;phrase()}
+   started=true;button.classList.add('playing');label.textContent='MUSIC ON';button.setAttribute('aria-label','Pause background music');
+  }catch(e){label.textContent='TAP TO PLAY';}
+ }
+ function pause(){
+  playing=false;if(timer)clearTimeout(timer);if(master&&ctx)master.gain.setTargetAtTime(0,ctx.currentTime,0.15);
+  button.classList.remove('playing');label.textContent='MUSIC OFF';button.setAttribute('aria-label','Play background music');
+ }
+ button.addEventListener('click',()=>{if(playing){pause()}else{if(master&&ctx)master.gain.setTargetAtTime(0.55,ctx.currentTime,0.2);start()}});
+ // Browsers may block sound until the visitor interacts; retry on the first gesture.
+ window.addEventListener('pointerdown',()=>{if(!started&&!playing)start()},{once:true,passive:true});
+ window.addEventListener('keydown',()=>{if(!started&&!playing)start()},{once:true});
+ window.addEventListener('pagehide',()=>{if(ctx)ctx.close()});
+ start();
 })();
 </script>
 </body></html>
