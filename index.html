@@ -156,16 +156,26 @@ footer{border-top:1px solid #292929;text-align:center;padding:28px 20px;color:#8
    if(!playing){playing=true;nextBeat=ctx.currentTime+.08;beatIndex=0;timer=setInterval(scheduler,80)}
   }catch(error){console.warn('SP STUDIOS piano music:',error)}
  }
- // Try autoplay immediately. If the browser blocks it, the first normal page
- // interaction unlocks playback. There is deliberately no pause or OFF control.
- start();
- const unlock=()=>{if(!playing)start();if(playing){
-  document.removeEventListener('pointerdown',unlock);
-  document.removeEventListener('keydown',unlock);
- }};
- document.addEventListener('pointerdown',unlock);
+ // Attempt autoplay on every fresh visit and whenever the page returns.
+ // Browsers may still require a user gesture; the first touch/click/key unlocks it.
+ const tryStart=()=>{if(!playing)start()};
+ tryStart();
+ const unlock=()=>{
+  tryStart();
+  if(playing){
+   document.removeEventListener('pointerdown',unlock);
+   document.removeEventListener('touchstart',unlock);
+   document.removeEventListener('click',unlock);
+   document.removeEventListener('keydown',unlock);
+  }
+ };
+ document.addEventListener('pointerdown',unlock,{passive:true});
+ document.addEventListener('touchstart',unlock,{passive:true});
+ document.addEventListener('click',unlock);
  document.addEventListener('keydown',unlock);
- document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&ctx&&ctx.state!=='running')start()});
+ window.addEventListener('pageshow',tryStart);
+ window.addEventListener('focus',tryStart);
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')tryStart()});
 })();
 </script>
 </body></html>
