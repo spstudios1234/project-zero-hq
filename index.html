@@ -103,84 +103,93 @@ footer{border-top:1px solid #292929;text-align:center;padding:28px 20px;color:#8
 </script>
 
 <button class="music-control" id="musicControl" type="button" aria-label="Play background music"><span class="music-dot"></span><span id="musicLabel">TAP TO PLAY MUSIC</span> ♫</button>
+
 <script>
 (()=>{
  const button=document.getElementById('musicControl');
  const label=document.getElementById('musicLabel');
- let ctx=null,master=null,playing=false,step=0,timer=null;
- const progression=[
-  [261.63,329.63,392,493.88],
-  [220,261.63,329.63,392],
-  [174.61,220,261.63,349.23],
-  [196,246.94,293.66,392]
- ];
+ let ctx=null,master=null,playing=false,timer=null,nextBeat=0,beatIndex=0;
+ const bpm=86, beat=60/bpm, bars=8;
+ // Original winter-cinematic motif; composed for this site, not copied from an existing carol.
  const melody=[
-  [523.25,659.25,783.99,659.25],
-  [587.33,698.46,880,698.46],
-  [523.25,659.25,783.99,987.77],
-  [698.46,587.33,523.25,392]
+  [74,77,81,79],[72,76,79,76],[70,74,77,74],[69,72,76,74],
+  [67,71,74,72],[69,72,76,74],[70,74,77,79],[74,77,81,79]
  ];
- function note(freq,when,duration,volume,wave='sine'){
-  const osc=ctx.createOscillator(),amp=ctx.createGain();
-  osc.type=wave;
-  osc.frequency.setValueAtTime(freq,when);
-  amp.gain.setValueAtTime(0.0001,when);
-  amp.gain.exponentialRampToValueAtTime(volume,when+0.12);
-  amp.gain.setValueAtTime(volume,when+Math.max(.2,duration*.55));
-  amp.gain.exponentialRampToValueAtTime(0.0001,when+duration);
-  osc.connect(amp);amp.connect(master);
-  osc.start(when);osc.stop(when+duration+.04);
+ const harmony=[
+  [62,65,69],[60,64,67],[58,62,65],[57,60,64],
+  [55,59,62],[57,60,64],[58,62,65],[62,65,69]
+ ];
+ function pianoNote(midi,when,velocity=0.7){
+  const fundamental=440*Math.pow(2,(midi-69)/12);
+  const voice=ctx.createGain();
+  const filter=ctx.createBiquadFilter();
+  filter.type='lowpass';filter.frequency.setValueAtTime(8200,when);filter.Q.value=.45;
+  voice.gain.setValueAtTime(.0001,when);
+  voice.gain.linearRampToValueAtTime(Math.max(.0001,velocity*.20),when+.012);
+  voice.gain.exponentialRampToValueAtTime(.0001,when+2.25);
+  filter.connect(voice);voice.connect(master);
+  // Harmonic partials share one short, natural piano-like decay envelope.
+  [1,.48,.22,.105,.052,.024].forEach((level,index)=>{
+   const n=index+1,osc=ctx.createOscillator(),gain=ctx.createGain();
+   osc.type='sine';
+   osc.frequency.setValueAtTime(fundamental*n*(1+(n*n*.00012)),when);
+   gain.gain.value=level;
+   osc.connect(gain);gain.connect(filter);
+   osc.start(when);osc.stop(when+2.3);
+  });
  }
- function phrase(){
+ function scheduleBeat(index,when){
+  const bar=Math.floor(index/4)%bars,within=index%4;
+  // Soft broken-chord notes remain in the piano's middle register.
+  const chord=harmony[bar];
+  const accompaniment=[chord[0],chord[1],chord[2],chord[1]];
+  pianoNote(accompaniment[within],when,.31);
+  // A clear, repeating upper-register motif carries the Christmas theme.
+  pianoNote(melody[bar][within],when,.68);
+  // A quiet fifth note gives the phrase a gentle cinematic lift.
+  if(within===0)pianoNote(melody[bar][2]+12,when+.025,.18);
+ }
+ function scheduler(){
   if(!playing||!ctx||ctx.state!=='running')return;
-  const now=ctx.currentTime;
-  const chord=progression[step%progression.length];
-  chord.forEach((f,i)=>note(f,now,5.4,i===0?.055:.038,'sine'));
-  note(chord[0]/2,now,4.8,.075,'triangle');
-  const tune=melody[step%melody.length];
-  tune.forEach((f,i)=>note(f,now+i*0.82,1.15,.105,'triangle'));
-  step++;
-  timer=setTimeout(phrase,4300);
+  while(nextBeat<ctx.currentTime+0.22){
+   scheduleBeat(beatIndex,nextBeat);
+   beatIndex=(beatIndex+1)%(bars*4);
+   nextBeat+=beat;
+  }
  }
  async function start(){
   try{
    if(!ctx){
     const AudioEngine=window.AudioContext||window.webkitAudioContext;
-    if(!AudioEngine)throw new Error('Web Audio is not supported by this browser');
+    if(!AudioEngine)throw new Error('Audio is not supported');
     ctx=new AudioEngine();
-    master=ctx.createGain();
-    master.gain.value=.62;
-    master.connect(ctx.destination);
+    master=ctx.createGain();master.gain.value=.78;master.connect(ctx.destination);
    }
    if(ctx.state!=='running')await ctx.resume();
-   if(ctx.state!=='running')throw new Error('Chrome has not enabled audio yet');
-   master.gain.cancelScheduledValues(ctx.currentTime);
-   master.gain.setTargetAtTime(.62,ctx.currentTime,.08);
-   if(!playing){playing=true;phrase()}
-   label.textContent='MUSIC ON';
+   if(ctx.state!=='running')throw new Error('Audio is not enabled');
+   if(!playing){
+    playing=true;nextBeat=ctx.currentTime+.08;beatIndex=0;
+    timer=setInterval(scheduler,80);
+   }
+   label.textContent='PIANO MUSIC ON';
    button.classList.add('playing');
-   button.setAttribute('aria-label','Pause background music');
+   button.setAttribute('aria-label','Pause piano background music');
   }catch(error){
    label.textContent='TAP AGAIN TO PLAY';
-   button.setAttribute('aria-label','Try to play background music again');
-   console.warn('SP STUDIOS background music:',error);
+   console.warn('SP STUDIOS piano music:',error);
   }
  }
  function pause(){
   playing=false;
-  if(timer){clearTimeout(timer);timer=null}
-  if(master&&ctx){
-   master.gain.cancelScheduledValues(ctx.currentTime);
-   master.gain.setTargetAtTime(0,ctx.currentTime,.08);
-  }
-  button.classList.remove('playing');
-  label.textContent='MUSIC OFF';
-  button.setAttribute('aria-label','Play background music');
+  if(timer){clearInterval(timer);timer=null}
+  if(master&&ctx){master.gain.cancelScheduledValues(ctx.currentTime);master.gain.setTargetAtTime(0,ctx.currentTime,.04)}
+  button.classList.remove('playing');label.textContent='PIANO MUSIC OFF';
+  button.setAttribute('aria-label','Play piano background music');
  }
- button.addEventListener('click',()=>{
-  if(playing)pause();
-  else start();
- });
+ button.addEventListener('click',()=>{if(playing)pause();else{
+  if(master&&ctx){master.gain.cancelScheduledValues(ctx.currentTime);master.gain.setTargetAtTime(.78,ctx.currentTime,.05)}
+  start();
+ }});
  document.addEventListener('visibilitychange',()=>{
   if(!ctx||!playing)return;
   if(document.visibilityState==='visible'&&ctx.state!=='running')start();
