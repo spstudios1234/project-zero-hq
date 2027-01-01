@@ -119,14 +119,14 @@ footer{border-top:1px solid #292929;text-align:center;padding:28px 20px;color:#8
  function phrase(){
   if(!playing||!ctx)return;
   const now=ctx.currentTime,chord=chords[step%chords.length];
-  chord.slice(0,3).forEach((f,i)=>tone(f,now,7,0.018,'sine'));
+  chord.slice(0,3).forEach((f,i)=>tone(f,now,7,0.075,'sine'));
   const melody=[chord[3]*2,chord[2]*2,chord[1]*2,chord[3]*1.5][step%4];
-  tone(melody,now+0.5,4,0.012,'triangle');
+  tone(melody,now+0.5,4.8,0.065,'triangle');
   step++;timer=setTimeout(phrase,6000);
  }
  async function start(){
   try{
-   if(!ctx){ctx=new (window.AudioContext||window.webkitAudioContext)();master=ctx.createGain();master.gain.value=0.55;master.connect(ctx.destination)}
+   if(!ctx){ctx=new (window.AudioContext||window.webkitAudioContext)();master=ctx.createGain();master.gain.value=0.85;master.connect(ctx.destination)}
    await ctx.resume();if(ctx.state!=='running')throw new Error('Audio is not active');
    if(!playing){playing=true;phrase()}
    started=true;button.classList.add('playing');label.textContent='MUSIC ON';button.setAttribute('aria-label','Pause background music');
@@ -136,7 +136,7 @@ footer{border-top:1px solid #292929;text-align:center;padding:28px 20px;color:#8
   playing=false;if(timer)clearTimeout(timer);if(master&&ctx)master.gain.setTargetAtTime(0,ctx.currentTime,0.15);
   button.classList.remove('playing');label.textContent='MUSIC OFF';button.setAttribute('aria-label','Play background music');
  }
- button.addEventListener('click',()=>{if(playing){pause()}else{if(master&&ctx)master.gain.setTargetAtTime(0.55,ctx.currentTime,0.2);start()}});
+ button.addEventListener('click',()=>{if(playing){pause()}else{if(master&&ctx)master.gain.setTargetAtTime(0.85,ctx.currentTime,0.2);start()}});
  // Browsers may block sound until the visitor interacts; retry on the first gesture.
  window.addEventListener('pointerdown',(e)=>{if(!button.contains(e.target)&&!started&&!playing)start()},{passive:true});
  window.addEventListener('keydown',()=>{if(!started&&!playing)start()},{once:true});
