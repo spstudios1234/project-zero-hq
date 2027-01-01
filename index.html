@@ -102,46 +102,89 @@ footer{border-top:1px solid #292929;text-align:center;padding:28px 20px;color:#8
 })();
 </script>
 
-<button class="music-control" id="musicControl" type="button" aria-label="Enable background music"><span class="music-dot"></span><span id="musicLabel">ENABLE MUSIC</span> ♫</button>
+<button class="music-control" id="musicControl" type="button" aria-label="Play background music"><span class="music-dot"></span><span id="musicLabel">TAP TO PLAY MUSIC</span> ♫</button>
 <script>
 (()=>{
- const button=document.getElementById('musicControl'),label=document.getElementById('musicLabel');
- let ctx=null,master=null,playing=false,started=false,step=0,timer=null;
- const chords=[[130.81,164.81,196,261.63],[110,146.83,174.61,220],[98,130.81,164.81,196],[116.54,146.83,174.61,233.08]];
- function tone(freq,when,duration,volume,type='sine'){
-  const osc=ctx.createOscillator(),gain=ctx.createGain();
-  osc.type=type;osc.frequency.setValueAtTime(freq,when);
-  gain.gain.setValueAtTime(0.0001,when);
-  gain.gain.exponentialRampToValueAtTime(volume,when+1.2);
-  gain.gain.exponentialRampToValueAtTime(0.0001,when+duration);
-  osc.connect(gain);gain.connect(master);osc.start(when);osc.stop(when+duration+0.1);
+ const button=document.getElementById('musicControl');
+ const label=document.getElementById('musicLabel');
+ let ctx=null,master=null,playing=false,step=0,timer=null;
+ const progression=[
+  [261.63,329.63,392,493.88],
+  [220,261.63,329.63,392],
+  [174.61,220,261.63,349.23],
+  [196,246.94,293.66,392]
+ ];
+ const melody=[
+  [523.25,659.25,783.99,659.25],
+  [587.33,698.46,880,698.46],
+  [523.25,659.25,783.99,987.77],
+  [698.46,587.33,523.25,392]
+ ];
+ function note(freq,when,duration,volume,wave='sine'){
+  const osc=ctx.createOscillator(),amp=ctx.createGain();
+  osc.type=wave;
+  osc.frequency.setValueAtTime(freq,when);
+  amp.gain.setValueAtTime(0.0001,when);
+  amp.gain.exponentialRampToValueAtTime(volume,when+0.12);
+  amp.gain.setValueAtTime(volume,when+Math.max(.2,duration*.55));
+  amp.gain.exponentialRampToValueAtTime(0.0001,when+duration);
+  osc.connect(amp);amp.connect(master);
+  osc.start(when);osc.stop(when+duration+.04);
  }
  function phrase(){
-  if(!playing||!ctx)return;
-  const now=ctx.currentTime,chord=chords[step%chords.length];
-  chord.slice(0,3).forEach((f,i)=>tone(f,now,7,0.075,'sine'));
-  const melody=[chord[3]*2,chord[2]*2,chord[1]*2,chord[3]*1.5][step%4];
-  tone(melody,now+0.5,4.8,0.065,'triangle');
-  step++;timer=setTimeout(phrase,6000);
+  if(!playing||!ctx||ctx.state!=='running')return;
+  const now=ctx.currentTime;
+  const chord=progression[step%progression.length];
+  chord.forEach((f,i)=>note(f,now,5.4,i===0?.055:.038,'sine'));
+  note(chord[0]/2,now,4.8,.075,'triangle');
+  const tune=melody[step%melody.length];
+  tune.forEach((f,i)=>note(f,now+i*0.82,1.15,.105,'triangle'));
+  step++;
+  timer=setTimeout(phrase,4300);
  }
  async function start(){
   try{
-   if(!ctx){ctx=new (window.AudioContext||window.webkitAudioContext)();master=ctx.createGain();master.gain.value=0.85;master.connect(ctx.destination)}
-   await ctx.resume();if(ctx.state!=='running')throw new Error('Audio is not active');
+   if(!ctx){
+    const AudioEngine=window.AudioContext||window.webkitAudioContext;
+    if(!AudioEngine)throw new Error('Web Audio is not supported by this browser');
+    ctx=new AudioEngine();
+    master=ctx.createGain();
+    master.gain.value=.62;
+    master.connect(ctx.destination);
+   }
+   if(ctx.state!=='running')await ctx.resume();
+   if(ctx.state!=='running')throw new Error('Chrome has not enabled audio yet');
+   master.gain.cancelScheduledValues(ctx.currentTime);
+   master.gain.setTargetAtTime(.62,ctx.currentTime,.08);
    if(!playing){playing=true;phrase()}
-   started=true;button.classList.add('playing');label.textContent='MUSIC ON';button.setAttribute('aria-label','Pause background music');
-  }catch(e){label.textContent='TAP TO PLAY';}
+   label.textContent='MUSIC ON';
+   button.classList.add('playing');
+   button.setAttribute('aria-label','Pause background music');
+  }catch(error){
+   label.textContent='TAP AGAIN TO PLAY';
+   button.setAttribute('aria-label','Try to play background music again');
+   console.warn('SP STUDIOS background music:',error);
+  }
  }
  function pause(){
-  playing=false;if(timer)clearTimeout(timer);if(master&&ctx)master.gain.setTargetAtTime(0,ctx.currentTime,0.15);
-  button.classList.remove('playing');label.textContent='MUSIC OFF';button.setAttribute('aria-label','Play background music');
+  playing=false;
+  if(timer){clearTimeout(timer);timer=null}
+  if(master&&ctx){
+   master.gain.cancelScheduledValues(ctx.currentTime);
+   master.gain.setTargetAtTime(0,ctx.currentTime,.08);
+  }
+  button.classList.remove('playing');
+  label.textContent='MUSIC OFF';
+  button.setAttribute('aria-label','Play background music');
  }
- button.addEventListener('click',()=>{if(playing){pause()}else{if(master&&ctx)master.gain.setTargetAtTime(0.85,ctx.currentTime,0.2);start()}});
- // Browsers may block sound until the visitor interacts; retry on the first gesture.
- window.addEventListener('pointerdown',(e)=>{if(!button.contains(e.target)&&!started&&!playing)start()},{passive:true});
- window.addEventListener('keydown',()=>{if(!started&&!playing)start()},{once:true});
- window.addEventListener('pagehide',()=>{if(ctx)ctx.close()});
- start();
+ button.addEventListener('click',()=>{
+  if(playing)pause();
+  else start();
+ });
+ document.addEventListener('visibilitychange',()=>{
+  if(!ctx||!playing)return;
+  if(document.visibilityState==='visible'&&ctx.state!=='running')start();
+ });
 })();
 </script>
 </body></html>
